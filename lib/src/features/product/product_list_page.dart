@@ -1,3 +1,4 @@
+import 'package:vendas_app/src/application/helpers/currency_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vendas_app/src/features/cart/cart_viewmodel.dart';
@@ -17,6 +18,37 @@ class ProductListPage extends StatelessWidget {
         title: const Text('Produtos'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.sort),
+            tooltip: 'Ordenar produtos',
+            onPressed: () async {
+              const choices = [
+                'Nome: A a Z',
+                'Nome: Z a A',
+                'Preço: menor primeiro',
+                'Preço: maior primeiro',
+              ];
+              final choice = await showDialog<int>(
+                context: context,
+                builder: (dialog) => SimpleDialog(
+                  title: const Text('Ordenar produtos'),
+                  children: [
+                    for (var i = 0; i < choices.length; i++)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(dialog, i),
+                        child: Text(choices[i]),
+                      ),
+                  ],
+                ),
+              );
+              if (choice == null) return;
+              if (choice < 2) {
+                productViewModel.sortByName(ascending: choice == 0);
+              } else {
+                productViewModel.sortByPrice(ascending: choice == 2);
+              }
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => Navigator.pushNamed(context, '/products/form'),
@@ -53,45 +85,66 @@ class ProductListPage extends StatelessWidget {
           Expanded(
             child: productViewModel.products.isEmpty
                 ? const Center(child: Text('Nenhum produto cadastrado.'))
-                : ListView.builder(
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 240,
+                      mainAxisExtent: 236,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                    ),
                     itemCount: productViewModel.products.length,
                     itemBuilder: (context, index) {
                       final product = productViewModel.products[index];
-                      return ListTile(
-                        leading: SizedBox(
-                          width: 50,
-                          height: 50,
-                          child: product.imageUrl.isNotEmpty
-                              ? Image.network(
-                                  product.imageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.broken_image, size: 40),
-                                )
-                              : const Icon(Icons.image, size: 40),
+                      const fallback = Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          semanticLabel: 'Imagem indisponível',
+                          size: 40,
                         ),
-                        title: Text(product.name),
-                        subtitle: Text(
-                          'R\$ ${product.price.toStringAsFixed(2)} | ${product.category}',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      );
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            IconButton(
-                              icon: Icon(
-                                product.isFavorite
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                color: product.isFavorite ? Colors.red : null,
-                              ),
-                              onPressed: () =>
-                                  productViewModel.toggleFavorite(product.id),
+                            Expanded(
+                              child: product.imageUrl.isEmpty
+                                  ? fallback
+                                  : Image.network(
+                                      product.imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, error, stack) => fallback,
+                                    ),
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.add_shopping_cart, color: Colors.blue),
-                              onPressed: () {
-                                cartViewModel.addToCart(product);
-                              },
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                              child: Text(
+                                product.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(CurrencyHelper.format(product.price)),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                IconButton(
+                                  tooltip: product.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+                                  icon: Icon(
+                                    product.isFavorite ? Icons.favorite : Icons.favorite_border,
+                                  ),
+                                  onPressed: () => productViewModel.toggleFavorite(product.id),
+                                ),
+                                IconButton(
+                                  tooltip: 'Adicionar ao carrinho',
+                                  icon: const Icon(Icons.add_shopping_cart),
+                                  onPressed: () => cartViewModel.addToCart(product),
+                                ),
+                              ],
                             ),
                           ],
                         ),
